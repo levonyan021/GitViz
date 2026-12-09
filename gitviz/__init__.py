@@ -1,0 +1,1 @@
+"""GitViz — desktop Git client."""
