@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from .gitcore import Commit
 from .graph import GraphRow
+from .i18n import tr
 
 LANE_COLORS = [
     "#4fc3f7", "#81c784", "#ffb74d", "#ba68c8", "#e57373",
@@ -82,15 +83,15 @@ class DiffView(QPlainTextEdit):
         self.setFont(monospace())
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self._hl = DiffHighlighter(self.document())
-        self.setPlaceholderText("Выберите файл, чтобы увидеть изменения")
+        self.setPlaceholderText(tr("Выберите файл, чтобы увидеть изменения"))
 
     def show_diff(self, text: str) -> None:
-        self.setPlainText(text if text.strip() else "(нет изменений для отображения)")
+        self.setPlainText(text if text.strip() else tr("(нет изменений для отображения)"))
 
 
 # ---------------------------------------------------------------- commit graph
 class CommitModel(QAbstractTableModel):
-    HEADERS = ["Граф", "Описание", "Автор", "Дата", "Хэш"]
+    HEADERS = ["Граф", "Описание", "Автор", "Дата", "Хэш"]  # source strings, translated in headerData
 
     def __init__(self):
         super().__init__()
@@ -112,7 +113,7 @@ class CommitModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return self.HEADERS[section]
+            return tr(self.HEADERS[section])
         return None
 
     def data(self, index: QModelIndex, role=Qt.ItemDataRole.DisplayRole):

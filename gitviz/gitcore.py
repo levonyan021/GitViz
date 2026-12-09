@@ -6,6 +6,8 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 
+from .i18n import tr
+
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 _NOWIN = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 MAX_DIFF_BYTES = 2_000_000
@@ -86,11 +88,11 @@ class Git:
                 env=env,
             )
         except FileNotFoundError as exc:
-            raise GitError("git не найден в PATH") from exc
+            raise GitError(tr("git не найден в PATH")) from exc
         out = proc.stdout.decode("utf-8", errors="replace")
         err = proc.stderr.decode("utf-8", errors="replace")
         if check and proc.returncode != 0:
-            raise GitError((err or out).strip() or f"git {' '.join(args)} завершился с кодом {proc.returncode}")
+            raise GitError((err or out).strip() or tr('git {0} завершился с кодом {1}', ' '.join(args), proc.returncode))
         return out
 
     @staticmethod
@@ -271,12 +273,12 @@ class Git:
     def push(self) -> str:
         branch = self.current_branch()
         if not branch:
-            raise GitError("Нельзя сделать push из detached HEAD — сначала создайте ветку.")
+            raise GitError(tr("Нельзя сделать push из detached HEAD — сначала создайте ветку."))
         if self.upstream():
             return self.run("push", "--progress")
         remotes = self.remotes()
         if not remotes:
-            raise GitError("У репозитория нет удалённых (remote). Добавьте: git remote add origin <url>")
+            raise GitError(tr("У репозитория нет удалённых (remote). Добавьте: git remote add origin <url>"))
         remote = "origin" if "origin" in remotes else remotes[0]
         return self.run("push", "--progress", "-u", remote, branch)
 
@@ -315,7 +317,7 @@ class Git:
 
 def _cap(text: str) -> str:
     if len(text.encode("utf-8", errors="ignore")) > MAX_DIFF_BYTES:
-        return text[:MAX_DIFF_BYTES] + "\n\n… diff обрезан (слишком большой) …"
+        return text[:MAX_DIFF_BYTES] + tr("\n\n… diff обрезан (слишком большой) …")
     return text
 
 

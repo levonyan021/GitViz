@@ -8,9 +8,9 @@ import time
 import zlib
 from datetime import datetime
 
-from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QThreadPool, Qt, Signal, Slot
+from PySide6.QtCore import QLocale, QObject, QRunnable, QSettings, QSize, QThreadPool, Qt, Signal, Slot
 from PySide6.QtGui import (
-    QAction, QBrush, QColor, QFont, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut,
+    QAction, QActionGroup, QBrush, QColor, QFont, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut,
 )
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
 )
 
 from .gitcore import FileChange, Git, GitError
+from . import i18n
 from .graph import layout
+from .i18n import tr
 from .widgets import LANE_COLORS, STATUS_COLORS, DiffView, GraphView
 
 
@@ -67,6 +69,10 @@ class MainWindow(QMainWindow):
     def __init__(self, initial_path: str | None = None):
         super().__init__()
         self.settings = QSettings("GitViz", "GitViz")
+        code = self.settings.value("language")
+        if code not in ("ru", "en"):  # first run: follow the system language
+            code = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
+        i18n.set_lang(code)
         self.git: Git | None = None
         self._gen = 0
         self._tasks: set[Task] = set()
@@ -84,6 +90,7 @@ class MainWindow(QMainWindow):
         self.resize(1500, 900)
         self._build_ui()
         self._build_toolbar()
+        self._build_menu()
         self._fill_projects()
         geo = self.settings.value("geometry")
         if geo:
@@ -111,7 +118,7 @@ class MainWindow(QMainWindow):
         self.graph.commit_selected.connect(self._on_commit_selected)
         self.graph.context_requested.connect(self._commit_menu)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Поиск по описанию, автору или хэшу — Enter: следующий результат")
+        self.search.setPlaceholderText(tr("Поиск по описанию, автору или хэшу — Enter: следующий результат"))
         self.search.setClearButtonEnabled(True)
         self.search.returnPressed.connect(self._search_next)
 
@@ -151,17 +158,17 @@ class MainWindow(QMainWindow):
         self.staged_list.itemDoubleClicked.connect(lambda _i: self.unstage_selected())
         self.unstaged_list.customContextMenuRequested.connect(self._unstaged_menu)
 
-        self.btn_stage = QPushButton("Добавить выбранные")
-        self.btn_stage_all = QPushButton("Добавить все")
-        self.btn_unstage = QPushButton("Убрать выбранные")
-        self.btn_unstage_all = QPushButton("Убрать все")
+        self.btn_stage = QPushButton(tr("Добавить выбранные"))
+        self.btn_stage_all = QPushButton(tr("Добавить все"))
+        self.btn_unstage = QPushButton(tr("Убрать выбранные"))
+        self.btn_unstage_all = QPushButton(tr("Убрать все"))
         self.btn_stage.clicked.connect(self.stage_selected)
         self.btn_stage_all.clicked.connect(self.stage_all)
         self.btn_unstage.clicked.connect(self.unstage_selected)
         self.btn_unstage_all.clicked.connect(self.unstage_all)
 
-        self.unstaged_title = QLabel("Изменения (не в индексе)")
-        self.staged_title = QLabel("Готово к коммиту (staged)")
+        self.unstaged_title = QLabel(tr("Изменения (не в индексе)"))
+        self.staged_title = QLabel(tr("Готово к коммиту (staged)"))
         for lbl in (self.unstaged_title, self.staged_title):
             lbl.setStyleSheet("font-weight: bold;")
 
@@ -181,24 +188,24 @@ class MainWindow(QMainWindow):
         self.merge_bar = QWidget()
         mb = QHBoxLayout(self.merge_bar)
         mb.setContentsMargins(0, 0, 0, 0)
-        mlabel = QLabel("⚠ Идёт слияние. Разрешите конфликты, добавьте файлы и закоммитьте.")
+        mlabel = QLabel(tr("⚠ Идёт слияние. Разрешите конфликты, добавьте файлы и закоммитьте."))
         mlabel.setStyleSheet("color: #ffb74d;")
-        btn_abort = QPushButton("Отменить слияние")
+        btn_abort = QPushButton(tr("Отменить слияние"))
         btn_abort.clicked.connect(self.abort_merge)
         mb.addWidget(mlabel, 1)
         mb.addWidget(btn_abort)
         self.merge_bar.hide()
 
         self.msg_edit = QPlainTextEdit()
-        self.msg_edit.setPlaceholderText("Сообщение коммита (Ctrl+Enter — закоммитить)")
+        self.msg_edit.setPlaceholderText(tr("Сообщение коммита (Ctrl+Enter — закоммитить)"))
         self.msg_edit.setFixedHeight(90)
         self.msg_edit.textChanged.connect(self._update_commit_buttons)
         QShortcut(QKeySequence("Ctrl+Return"), self.msg_edit, activated=self.do_commit,
                   context=Qt.ShortcutContext.WidgetShortcut)
-        self.amend = QCheckBox("Исправить предыдущий коммит (amend)")
+        self.amend = QCheckBox(tr("Исправить предыдущий коммит (amend)"))
         self.amend.toggled.connect(self._on_amend_toggled)
-        self.btn_commit = QPushButton("Закоммитить")
-        self.btn_commit_push = QPushButton("Закоммитить и push")
+        self.btn_commit = QPushButton(tr("Закоммитить"))
+        self.btn_commit_push = QPushButton(tr("Закоммитить и push"))
         self.btn_commit.clicked.connect(lambda: self.do_commit(push=False))
         self.btn_commit_push.clicked.connect(lambda: self.do_commit(push=True))
         self.btn_commit_push.setStyleSheet("font-weight: bold;")
@@ -228,8 +235,8 @@ class MainWindow(QMainWindow):
         changes.setSizes([480, 900])
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(history, "История и ветки")
-        self.tabs.addTab(changes, "Изменения")
+        self.tabs.addTab(history, tr("История и ветки"))
+        self.tabs.addTab(changes, tr("Изменения"))
 
         # --- projects panel (many repositories, one click to switch)
         self.projects = QTreeWidget()
@@ -241,14 +248,14 @@ class MainWindow(QMainWindow):
         self.projects.itemCollapsed.connect(self._group_toggled)
         self.projects.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.projects.customContextMenuRequested.connect(self._project_menu)
-        btn_add = QPushButton("＋ Добавить")
-        btn_add.setToolTip("Добавить репозиторий в список")
+        btn_add = QPushButton(tr("＋ Добавить"))
+        btn_add.setToolTip(tr("Добавить репозиторий в список"))
         btn_add.clicked.connect(self.choose_repo)
-        btn_scan = QPushButton("🔍 Найти в папке")
-        btn_scan.setToolTip("Найти все репозитории внутри выбранной папки")
+        btn_scan = QPushButton(tr("🔍 Найти в папке"))
+        btn_scan.setToolTip(tr("Найти все репозитории внутри выбранной папки"))
         btn_scan.clicked.connect(self.scan_folder)
         proj_head = QHBoxLayout()
-        proj_title = QLabel("ПРОЕКТЫ")
+        proj_title = QLabel(tr("ПРОЕКТЫ"))
         proj_title.setStyleSheet("font-weight: bold; color: #9e9e9e;")
         proj_head.addWidget(proj_title)
         proj_head.addStretch(1)
@@ -257,8 +264,8 @@ class MainWindow(QMainWindow):
         pl.setContentsMargins(0, 0, 0, 0)
         pl.addLayout(proj_head)
         pl.addWidget(self.projects)
-        btn_group = QPushButton("📁 Новая группа")
-        btn_group.setToolTip("Создать группу проектов (проекты переносятся правым кликом)")
+        btn_group = QPushButton(tr("📁 Новая группа"))
+        btn_group.setToolTip(tr("Создать группу проектов (проекты переносятся правым кликом)"))
         btn_group.clicked.connect(self.new_group)
         row = QHBoxLayout()
         row.addWidget(btn_add)
@@ -285,10 +292,11 @@ class MainWindow(QMainWindow):
         self.progress.setTextVisible(False)
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
-        self.statusBar().showMessage("Откройте репозиторий (Ctrl+O)")
+        self._hint_shown = True
+        self.statusBar().showMessage(tr("Откройте репозиторий (Ctrl+O)"))
 
     def _build_toolbar(self) -> None:
-        tb = QToolBar("Главная")
+        tb = QToolBar(tr("Главная"))
         tb.setMovable(False)
         self.addToolBar(tb)
 
@@ -301,20 +309,55 @@ class MainWindow(QMainWindow):
             tb.addAction(a)
             return a
 
-        act("📂 Открыть", self.choose_repo, "Ctrl+O", "Открыть репозиторий (Ctrl+O)")
+        act(tr("📂 Открыть"), self.choose_repo, "Ctrl+O", tr("Открыть репозиторий (Ctrl+O)"))
         self.toolbar = tb
         tb.addSeparator()
-        self.act_refresh = act("⟳ Обновить", lambda: self.refresh(), "F5", "Обновить (F5)")
-        self.act_fetch = act("⇣ Fetch", self.do_fetch, None, "Получить данные с удалённого без слияния")
-        self.act_pull = act("⬇ Pull", self.do_pull, None, "Fetch + слияние текущей ветки")
-        self.act_push = act("⬆ Push", self.do_push, "Ctrl+Shift+P", "Отправить текущую ветку (Ctrl+Shift+P)")
+        self.act_refresh = act(tr("⟳ Обновить"), lambda: self.refresh(), "F5", tr("Обновить (F5)"))
+        self.act_fetch = act("⇣ Fetch", self.do_fetch, None, tr("Получить данные с удалённого без слияния"))
+        self.act_pull = act("⬇ Pull", self.do_pull, None, tr("Fetch + слияние текущей ветки"))
+        self.act_push = act("⬆ Push", self.do_push, "Ctrl+Shift+P", tr("Отправить текущую ветку (Ctrl+Shift+P)"))
         tb.addSeparator()
-        self.act_branch = act("＋ Ветка", self.new_branch, "Ctrl+B", "Создать ветку от HEAD (Ctrl+B)")
+        self.act_branch = act(tr("＋ Ветка"), self.new_branch, "Ctrl+B", tr("Создать ветку от HEAD (Ctrl+B)"))
         tb.addSeparator()
         self.branch_label = QLabel("")
         self.branch_label.setTextFormat(Qt.TextFormat.RichText)
         self.branch_label.setContentsMargins(8, 0, 0, 0)
         tb.addWidget(self.branch_label)
+
+    def _build_menu(self) -> None:
+        menu = self.menuBar().addMenu(tr("Настройки"))
+        lang_menu = menu.addMenu(tr("Язык"))
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        for code, name in (("ru", "Русский"), ("en", "English")):
+            act = lang_menu.addAction(name)
+            act.setCheckable(True)
+            act.setChecked(i18n.lang() == code)
+            group.addAction(act)
+            act.triggered.connect(lambda *_, c=code: self.set_language(c))
+
+    def set_language(self, code: str) -> None:
+        """Switch the UI language by re-creating the window (keeps repo, tab and commit draft)."""
+        if code == i18n.lang():
+            return
+        draft = ("", False, 0)
+        path = None
+        if self.git:
+            path = self.git.path
+            draft = (self.msg_edit.toPlainText(), self.amend.isChecked(), self.tabs.currentIndex())
+            self._drafts[path] = draft
+        i18n.set_lang(code)
+        self.settings.setValue("language", code)
+        self.settings.setValue("geometry", self.saveGeometry())
+        new = MainWindow(path)
+        new._drafts = dict(self._drafts)
+        if path:
+            new.msg_edit.setPlainText(draft[0])
+            new.amend.setChecked(draft[1])
+            new.tabs.setCurrentIndex(draft[2])
+        QApplication.instance()._gitviz_window = new  # keep a reference
+        new.show()
+        self.close()
 
     def _set_repo_actions(self, on: bool) -> None:
         for a in (self.act_refresh, self.act_fetch, self.act_pull, self.act_push, self.act_branch):
@@ -346,7 +389,7 @@ class MainWindow(QMainWindow):
     def show_error(self, err) -> None:
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Critical)
-        box.setWindowTitle("Ошибка git")
+        box.setWindowTitle(tr("Ошибка git"))
         text = str(err)
         box.setText(text if len(text) < 400 else text[:400] + "…")
         if len(text) >= 400:
@@ -358,7 +401,7 @@ class MainWindow(QMainWindow):
         if not self.git:
             return
         if self._mutating:
-            self.statusBar().showMessage("Дождитесь завершения текущей операции…", 3000)
+            self.statusBar().showMessage(tr("Дождитесь завершения текущей операции…"), 3000)
             return
         self._mutating = True
         self._update_net_buttons()
@@ -367,7 +410,7 @@ class MainWindow(QMainWindow):
         def ok(res):
             self._mutating = False
             self._update_net_buttons()
-            self.statusBar().showMessage(message + " — готово", 5000)
+            self.statusBar().showMessage(message + tr(" — готово"), 5000)
             if on_ok:
                 on_ok(res)
             self.refresh(full=full)
@@ -391,7 +434,7 @@ class MainWindow(QMainWindow):
     def choose_repo(self) -> None:
         start = self.git.path if self.git else os.path.expanduser("~")
         path = QFileDialog.getExistingDirectory(
-            self, "Выберите репозиторий или папку, в которой лежат репозитории", start)
+            self, tr("Выберите репозиторий или папку, в которой лежат репозитории"), start)
         if path:
             self.open_path(path)
 
@@ -410,8 +453,8 @@ class MainWindow(QMainWindow):
             if silent:
                 return
             ans = QMessageBox.question(
-                self, "Не репозиторий",
-                f"Папка не является git-репозиторием:\n{path}\n\nИнициализировать здесь новый репозиторий (git init)?",
+                self, tr("Не репозиторий"),
+                tr('Папка не является git-репозиторием:\n{0}\n\nИнициализировать здесь новый репозиторий (git init)?', path),
             )
             if ans != QMessageBox.StandardButton.Yes:
                 return
@@ -583,44 +626,44 @@ class MainWindow(QMainWindow):
         if os.path.isdir(path):
             self.open_repo(path)
         else:
-            QMessageBox.warning(self, "Папка не найдена", path)
+            QMessageBox.warning(self, tr("Папка не найдена"), path)
 
     def _project_menu(self, pos) -> None:
         item = self.projects.itemAt(pos)
         menu = QMenu(self)
         if item is None:
-            menu.addAction("＋ Новая группа…", self.new_group)
+            menu.addAction(tr("＋ Новая группа…"), self.new_group)
         elif self._is_group(item):
             g = item.data(0, Qt.ItemDataRole.UserRole + 2)
-            menu.addAction("Переименовать группу…", lambda *_: self.rename_group(g))
-            menu.addAction("＋ Новая группа…", self.new_group)
-            menu.addAction("Расформировать группу (проекты останутся)", lambda *_: self.delete_group(g))
+            menu.addAction(tr("Переименовать группу…"), lambda *_: self.rename_group(g))
+            menu.addAction(tr("＋ Новая группа…"), self.new_group)
+            menu.addAction(tr("Расформировать группу (проекты останутся)"), lambda *_: self.delete_group(g))
         else:
             path = item.data(0, Qt.ItemDataRole.UserRole)
             lay = self._layout()
             cur = lay["assign"].get(self._pkey(path))
-            sub = menu.addMenu("Переместить в группу")
+            sub = menu.addMenu(tr("Переместить в группу"))
             for g in lay["groups"]:
                 act = sub.addAction(g, lambda *_, g=g: self.move_to_group(path, g))
                 act.setCheckable(True)
                 act.setChecked(g == cur)
             if lay["groups"]:
                 sub.addSeparator()
-            sub.addAction("＋ Новая группа…", lambda *_: self.new_group(move_path=path))
+            sub.addAction(tr("＋ Новая группа…"), lambda *_: self.new_group(move_path=path))
             if cur:
-                sub.addAction("Без группы", lambda *_: self.move_to_group(path, None))
+                sub.addAction(tr("Без группы"), lambda *_: self.move_to_group(path, None))
             menu.addSeparator()
-            menu.addAction("Убрать из списка (файлы не удаляются)", lambda *_: self.remove_project(path))
+            menu.addAction(tr("Убрать из списка (файлы не удаляются)"), lambda *_: self.remove_project(path))
         menu.exec(self.projects.viewport().mapToGlobal(pos))
 
     def new_group(self, checked: bool = False, move_path: str | None = None) -> None:
-        name, ok = QInputDialog.getText(self, "Новая группа", "Название группы:")
+        name, ok = QInputDialog.getText(self, tr("Новая группа"), tr("Название группы:"))
         name = name.strip()
         if not ok or not name:
             return
         lay = self._layout()
         if name in lay["groups"]:
-            QMessageBox.information(self, "Группа", f"Группа «{name}» уже есть.")
+            QMessageBox.information(self, tr("Группа"), tr('Группа «{0}» уже есть.', name))
         else:
             lay["groups"].append(name)
         if move_path:
@@ -629,13 +672,13 @@ class MainWindow(QMainWindow):
         self._fill_projects()
 
     def rename_group(self, old: str) -> None:
-        new, ok = QInputDialog.getText(self, "Переименовать группу", "Новое название:", text=old)
+        new, ok = QInputDialog.getText(self, tr("Переименовать группу"), tr("Новое название:"), text=old)
         new = new.strip()
         if not ok or not new or new == old:
             return
         lay = self._layout()
         if new in lay["groups"]:
-            QMessageBox.information(self, "Группа", f"Группа «{new}» уже есть.")
+            QMessageBox.information(self, tr("Группа"), tr('Группа «{0}» уже есть.', new))
             return
         lay["groups"] = [new if g == old else g for g in lay["groups"]]
         lay["assign"] = {k: (new if v == old else v) for k, v in lay["assign"].items()}
@@ -679,12 +722,12 @@ class MainWindow(QMainWindow):
         self._fill_projects()
 
     def scan_folder(self) -> None:
-        root = QFileDialog.getExistingDirectory(self, "Папка, в которой искать репозитории", os.path.expanduser("~"))
+        root = QFileDialog.getExistingDirectory(self, tr("Папка, в которой искать репозитории"), os.path.expanduser("~"))
         if not root:
             return
         found = self._find_repos(root)
         if not found:
-            QMessageBox.information(self, "Поиск", "Репозитории не найдены (глубина поиска — 3 уровня).")
+            QMessageBox.information(self, tr("Поиск"), tr("Репозитории не найдены (глубина поиска — 3 уровня)."))
             return
         self._import_repos(root, found, open_first=not self.git)
 
@@ -719,7 +762,7 @@ class MainWindow(QMainWindow):
             self._save_layout(lay)
         self._fill_projects()
         self.statusBar().showMessage(
-            f"Добавлено проектов: {len(found)}" + (f" — в группу «{gname}»" if gname else ""), 8000)
+            tr('Добавлено проектов: {0}', len(found)) + (tr(' — в группу «{0}»', gname) if gname else ""), 8000)
         if open_first:
             self.open_repo(found[0])
 
@@ -751,7 +794,7 @@ class MainWindow(QMainWindow):
                 continue
             info = res[p]
             if info is None:
-                item.setText(0, f"{name}\n⚠ папка не найдена")
+                item.setText(0, tr('{0}\n⚠ папка не найдена', name))
                 continue
             branch, dirty, ahead, behind = info
             line = f"⎇ {branch}"
@@ -805,7 +848,7 @@ class MainWindow(QMainWindow):
             self._refresh_projects()
 
     def _refresh_failed(self, exc) -> None:
-        self.statusBar().showMessage(f"Не удалось обновить: {exc}", 8000)
+        self.statusBar().showMessage(tr('Не удалось обновить: {0}', exc), 8000)
 
     def _apply(self, d: dict, gen: int, git: Git) -> None:
         if gen != self._gen or git is not self.git:
@@ -819,11 +862,11 @@ class MainWindow(QMainWindow):
                 txt += f" &nbsp;→ {html.escape(up)} &nbsp;<span style='color:#81c784'>↑{ahead}</span> "
                 txt += f"<span style='color:#ffb74d'>↓{behind}</span>"
             else:
-                txt += " &nbsp;<span style='color:#9e9e9e'>(нет upstream — push создаст его)</span>"
+                txt += tr(" &nbsp;<span style='color:#9e9e9e'>(нет upstream — push создаст его)</span>")
         elif d["head"]:
-            txt = f"<span style='color:#ffb74d'>HEAD отсоединён на {d['head'][:8]}</span>"
+            txt = tr("<span style='color:#ffb74d'>HEAD отсоединён на {0}</span>", d['head'][:8])
         else:
-            txt = "<span style='color:#9e9e9e'>пустой репозиторий — нет коммитов</span>"
+            txt = tr("<span style='color:#9e9e9e'>пустой репозиторий — нет коммитов</span>")
         self.branch_label.setText(txt)
         self.setWindowTitle(f"GitViz — {os.path.basename(git.path)}" + (f" [{branch}]" if branch else ""))
 
@@ -842,10 +885,11 @@ class MainWindow(QMainWindow):
         status: list[FileChange] = d["status"]
         self._fill_files(self.unstaged_list, [c for c in status if c.unstaged], staged=False)
         self._fill_files(self.staged_list, [c for c in status if c.staged], staged=True)
-        self.unstaged_title.setText(f"Изменения (не в индексе): {self.unstaged_list.count()}")
-        self.staged_title.setText(f"Готово к коммиту (staged): {self.staged_list.count()}")
-        self.tabs.setTabText(1, f"Изменения ({len({c.path for c in status})})" if status else "Изменения")
-        if self.statusBar().currentMessage().startswith("Откройте"):
+        self.unstaged_title.setText(tr('Изменения (не в индексе): {0}', self.unstaged_list.count()))
+        self.staged_title.setText(tr('Готово к коммиту (staged): {0}', self.staged_list.count()))
+        self.tabs.setTabText(1, tr('Изменения ({0})', len({c.path for c in status})) if status else tr("Изменения"))
+        if self._hint_shown:
+            self._hint_shown = False
             self.statusBar().clearMessage()
         self.merge_bar.setVisible(d["merging"])
         if d["merging"] and not self.msg_edit.toPlainText().strip():
@@ -861,10 +905,10 @@ class MainWindow(QMainWindow):
         t.clear()
         bold = QFont()
         bold.setBold(True)
-        fav = QTreeWidgetItem(["★ Избранное"])
-        local = QTreeWidgetItem(["Локальные ветки"])
-        remote = QTreeWidgetItem(["Удалённые ветки"])
-        tags = QTreeWidgetItem(["Теги"])
+        fav = QTreeWidgetItem([tr("★ Избранное")])
+        local = QTreeWidgetItem([tr("Локальные ветки")])
+        remote = QTreeWidgetItem([tr("Удалённые ветки")])
+        tags = QTreeWidgetItem([tr("Теги")])
         for g in (fav, local, remote, tags):
             g.setFlags(Qt.ItemFlag.ItemIsEnabled)
             f = g.font(0)
@@ -956,16 +1000,16 @@ class MainWindow(QMainWindow):
         kind, name, h = ref
         menu = QMenu(self)
         is_fav = name in self._favorites()
-        menu.addAction("☆ Убрать из избранного" if is_fav else "★ Добавить в избранное",
+        menu.addAction(tr("☆ Убрать из избранного") if is_fav else tr("★ Добавить в избранное"),
                        lambda: self.toggle_favorite(name))
         menu.addSeparator()
-        menu.addAction("Переключиться (checkout)", lambda: self.checkout_ref(kind, name))
+        menu.addAction(tr("Переключиться (checkout)"), lambda: self.checkout_ref(kind, name))
         if kind != "tag":
-            menu.addAction(f"Влить «{name}» в текущую ветку (merge)", lambda: self.merge_ref(name))
-        menu.addAction("Создать ветку отсюда…", lambda: self.new_branch(start=name))
+            menu.addAction(tr('Влить «{0}» в текущую ветку (merge)', name), lambda: self.merge_ref(name))
+        menu.addAction(tr("Создать ветку отсюда…"), lambda: self.new_branch(start=name))
         if kind == "local" and name != self.git.current_branch():
             menu.addSeparator()
-            menu.addAction("Удалить ветку", lambda: self.delete_branch(name))
+            menu.addAction(tr("Удалить ветку"), lambda: self.delete_branch(name))
         menu.exec(self.sidebar.viewport().mapToGlobal(pos))
 
     # ============================================================== branches
@@ -979,16 +1023,16 @@ class MainWindow(QMainWindow):
     def new_branch(self, checked: bool = False, start: str = "HEAD") -> None:
         if not self.git:
             return
-        name, ok = QInputDialog.getText(self, "Новая ветка", f"Имя ветки (создаётся от {start[:12]}):")
+        name, ok = QInputDialog.getText(self, tr("Новая ветка"), tr('Имя ветки (создаётся от {0}):', start[:12]))
         name = name.strip()
         if not ok or not name:
             return
         git = self.git
-        self._op(lambda: git.create_branch(name, start, checkout=True), f"Ветка {name} создана")
+        self._op(lambda: git.create_branch(name, start, checkout=True), tr('Ветка {0} создана', name))
 
     def delete_branch(self, name: str) -> None:
         git = self.git
-        if QMessageBox.question(self, "Удалить ветку", f"Удалить локальную ветку «{name}»?") \
+        if QMessageBox.question(self, tr("Удалить ветку"), tr('Удалить локальную ветку «{0}»?', name)) \
                 != QMessageBox.StandardButton.Yes:
             return
         try:
@@ -996,12 +1040,11 @@ class MainWindow(QMainWindow):
         except GitError as exc:
             if "not fully merged" in str(exc):
                 if QMessageBox.warning(
-                    self, "Ветка не влита",
-                    f"«{name}» содержит коммиты, которых нет в других ветках.\nУдалить принудительно? "
-                    "Эти коммиты можно потерять.",
+                    self, tr("Ветка не влита"),
+                    tr('«{0}» содержит коммиты, которых нет в других ветках.\nУдалить принудительно? Эти коммиты можно потерять.', name),
                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 ) == QMessageBox.StandardButton.Yes:
-                    self._op(lambda: git.delete_branch(name, force=True), f"Ветка {name} удалена")
+                    self._op(lambda: git.delete_branch(name, force=True), tr('Ветка {0} удалена', name))
             else:
                 self.show_error(exc)
             return
@@ -1013,10 +1056,10 @@ class MainWindow(QMainWindow):
 
     def abort_merge(self) -> None:
         git = self.git
-        if QMessageBox.question(self, "Отменить слияние", "Отменить слияние и вернуть состояние до него?") \
+        if QMessageBox.question(self, tr("Отменить слияние"), tr("Отменить слияние и вернуть состояние до него?")) \
                 == QMessageBox.StandardButton.Yes:
             self.msg_edit.clear()
-            self._op(git.merge_abort, "Слияние отменено")
+            self._op(git.merge_abort, tr("Слияние отменено"))
 
     # ================================================================ remote
     def do_fetch(self) -> None:
@@ -1034,7 +1077,7 @@ class MainWindow(QMainWindow):
     # ================================================================ history
     def _search_next(self) -> None:
         if not self.graph.find_next(self.search.text()):
-            self.statusBar().showMessage("Ничего не найдено", 3000)
+            self.statusBar().showMessage(tr("Ничего не найдено"), 3000)
 
     def _on_commit_selected(self, commit) -> None:
         if not self.git:
@@ -1058,13 +1101,7 @@ class MainWindow(QMainWindow):
         )
         parents = ", ".join(p[:8] for p in info["parents"]) or "—"
         self.commit_info.setHtml(
-            f"<div style='color:#9e9e9e'>Коммит</div><div style='font-family:Consolas,monospace'>"
-            f"{info['hash']}</div>"
-            f"<p>{refs}</p>"
-            f"<div><b>{html.escape(info['author'])}</b> &lt;{html.escape(info['email'])}&gt;<br>"
-            f"<span style='color:#9e9e9e'>{date}</span><br>"
-            f"<span style='color:#9e9e9e'>Родители: {parents}</span></div>"
-            f"<div style='white-space:pre-wrap;margin-top:8px'>{html.escape(info['message'])}</div>"
+            tr("<div style='color:#9e9e9e'>Коммит</div><div style='font-family:Consolas,monospace'>{0}</div><p>{1}</p><div><b>{2}</b> &lt;{3}&gt;<br><span style='color:#9e9e9e'>{4}</span><br><span style='color:#9e9e9e'>Родители: {5}</span></div><div style='white-space:pre-wrap;margin-top:8px'>{6}</div>", info['hash'], refs, html.escape(info['author']), html.escape(info['email']), date, parents, html.escape(info['message']))
         )
         self.commit_files.blockSignals(True)
         self.commit_files.clear()
@@ -1078,7 +1115,7 @@ class MainWindow(QMainWindow):
         if files:
             self.commit_files.setCurrentRow(0)
         else:
-            self.commit_diff.show_diff("(коммит без изменений файлов)")
+            self.commit_diff.show_diff(tr("(коммит без изменений файлов)"))
 
     def _on_commit_file_selected(self, item, _prev=None) -> None:
         if not item or not self.git or not self._current_commit:
@@ -1095,15 +1132,15 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         for r in commit.refs:
             if r.kind in ("local", "remote"):
-                menu.addAction(f"Переключиться на «{r.name}»", lambda kind=r.kind, n=r.name: self.checkout_ref(kind, n))
+                menu.addAction(tr('Переключиться на «{0}»', r.name), lambda kind=r.kind, n=r.name: self.checkout_ref(kind, n))
         if menu.actions():
             menu.addSeparator()
-        menu.addAction("Создать ветку здесь…", lambda: self.new_branch(start=commit.hash))
-        menu.addAction("Влить этот коммит в текущую ветку", lambda: self.merge_ref(commit.hash))
-        menu.addAction("Checkout коммита (detached HEAD)", lambda: self._op(
+        menu.addAction(tr("Создать ветку здесь…"), lambda: self.new_branch(start=commit.hash))
+        menu.addAction(tr("Влить этот коммит в текущую ветку"), lambda: self.merge_ref(commit.hash))
+        menu.addAction(tr("Checkout коммита (detached HEAD)"), lambda: self._op(
             lambda: git.checkout(commit.hash), f"Checkout {commit.short}"))
         menu.addSeparator()
-        menu.addAction("Копировать хэш", lambda: QGuiApplication.clipboard().setText(commit.hash))
+        menu.addAction(tr("Копировать хэш"), lambda: QGuiApplication.clipboard().setText(commit.hash))
         menu.exec(global_pos)
 
     # =============================================================== changes
@@ -1125,8 +1162,8 @@ class MainWindow(QMainWindow):
             item = QListWidgetItem(label)
             item.setForeground(QBrush(QColor(color)))
             item.setData(Qt.ItemDataRole.UserRole, c)
-            item.setToolTip({"?": "Новый (не отслеживается)", "M": "Изменён", "A": "Добавлен", "D": "Удалён",
-                             "R": "Переименован", "!": "Конфликт слияния"}.get(letter, letter))
+            item.setToolTip({"?": tr("Новый (не отслеживается)"), "M": tr("Изменён"), "A": tr("Добавлен"), "D": tr("Удалён"),
+                             "R": tr("Переименован"), "!": tr("Конфликт слияния")}.get(letter, letter))
             lst.addItem(item)
             if c.path in selected:
                 item.setSelected(True)
@@ -1158,33 +1195,33 @@ class MainWindow(QMainWindow):
         paths = self._paths(self.unstaged_list)
         if paths:
             git = self.git
-            self._op(lambda: git.stage(paths), "Файлы добавлены в индекс", full=False)
+            self._op(lambda: git.stage(paths), tr("Файлы добавлены в индекс"), full=False)
 
     def stage_all(self) -> None:
         paths = self._paths(self.unstaged_list, selected_only=False)
         if paths:
             git = self.git
-            self._op(lambda: git.stage(paths), "Все файлы добавлены в индекс", full=False)
+            self._op(lambda: git.stage(paths), tr("Все файлы добавлены в индекс"), full=False)
 
     def unstage_selected(self) -> None:
         paths = self._paths(self.staged_list)
         if paths:
             git = self.git
-            self._op(lambda: git.unstage(paths), "Файлы убраны из индекса", full=False)
+            self._op(lambda: git.unstage(paths), tr("Файлы убраны из индекса"), full=False)
 
     def unstage_all(self) -> None:
         paths = self._paths(self.staged_list, selected_only=False)
         if paths:
             git = self.git
-            self._op(lambda: git.unstage(paths), "Все файлы убраны из индекса", full=False)
+            self._op(lambda: git.unstage(paths), tr("Все файлы убраны из индекса"), full=False)
 
     def _unstaged_menu(self, pos) -> None:
         items = self.unstaged_list.selectedItems()
         if not items:
             return
         menu = QMenu(self)
-        menu.addAction("Добавить в индекс", self.stage_selected)
-        menu.addAction("Отменить изменения…", self.discard_selected)
+        menu.addAction(tr("Добавить в индекс"), self.stage_selected)
+        menu.addAction(tr("Отменить изменения…"), self.discard_selected)
         menu.exec(self.unstaged_list.viewport().mapToGlobal(pos))
 
     def discard_selected(self) -> None:
@@ -1193,14 +1230,14 @@ class MainWindow(QMainWindow):
             return
         names = "\n".join(c.path for c in changes[:10]) + ("\n…" if len(changes) > 10 else "")
         ans = QMessageBox.warning(
-            self, "Отменить изменения",
-            f"Изменения в этих файлах будут безвозвратно потеряны (новые файлы — удалены):\n\n{names}",
+            self, tr("Отменить изменения"),
+            tr('Изменения в этих файлах будут безвозвратно потеряны (новые файлы — удалены):\n\n{0}', names),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )
         if ans == QMessageBox.StandardButton.Yes:
             git = self.git
-            self._op(lambda: git.discard(changes), "Изменения отменены", full=False)
+            self._op(lambda: git.discard(changes), tr("Изменения отменены"), full=False)
 
     # ================================================================ commit
     def _update_commit_buttons(self) -> None:
@@ -1231,13 +1268,13 @@ class MainWindow(QMainWindow):
                 try:
                     git.push()
                 except GitError as exc:
-                    raise GitError(f"Коммит создан, но push не удался:\n\n{exc}") from exc
+                    raise GitError(tr('Коммит создан, но push не удался:\n\n{0}', exc)) from exc
 
         def done(_res):
             self.msg_edit.clear()
             self.amend.setChecked(False)
 
-        self._op(work, "Коммит + push" if push else "Коммит", on_ok=done)
+        self._op(work, tr("Коммит + push") if push else tr("Коммит"), on_ok=done)
 
     # ================================================================ events
     def closeEvent(self, event) -> None:

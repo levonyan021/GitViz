@@ -10,6 +10,7 @@ A desktop Git client written in Python (PySide6): branch graph, changes, commits
 - Multiple projects: a list of repositories, groups, live status of each (branch, changes, ahead/behind)
 - Picking a folder that contains repositories automatically creates a project group
 - Per-project accent color, commit message drafts and open tab are remembered
+- Russian and English interface — switch in **Settings → Language** (follows the system language on first run)
 
 ## Download
 Grab the standalone `GitViz.exe` (Windows, no Python needed) from the
@@ -33,3 +34,4 @@ Run `build_exe.bat` — it produces `dist\GitViz.exe` (single file, no console w
 - `gitviz/widgets.py` — graph view and diff viewer
 - `gitviz/mainwindow.py` — main window
 - `gitviz/icon.py` — app icon drawn in code
+- `gitviz/i18n.py`, `gitviz/translations_en.py` — translations (source strings are Russian, English is looked up by key)
