@@ -1,21 +1,35 @@
 # GitViz
 
-Десктопный Git-клиент на Python (PySide6): граф веток, изменения, коммиты и push.
+A desktop Git client written in Python (PySide6): branch graph, changes, commits and push.
 
-## Возможности
-- Граф коммитов с ветками, слияниями, тегами и поиском
-- Ветки: переключение, создание, удаление, merge, избранные ветки
-- Изменения: stage / unstage, diff с подсветкой, коммит (amend), commit + push
-- Fetch / Pull / Push в фоне
-- Много проектов: список репозиториев, группы, статус каждого (ветка, изменения, ↑↓)
-- Выбор папки с репозиториями автоматически создаёт группу проектов
+## Features
+- Commit graph with branches, merges, tags and search
+- Branches: checkout, create, delete, merge, favorite branches
+- Changes: stage / unstage, syntax-highlighted diff, commit (amend), commit + push
+- Fetch / Pull / Push run in the background, the UI never freezes
+- Multiple projects: a list of repositories, groups, live status of each (branch, changes, ahead/behind)
+- Picking a folder that contains repositories automatically creates a project group
+- Per-project accent color, commit message drafts and open tab are remembered
 
-## Запуск из исходников
+## Download
+Grab the standalone `GitViz.exe` (Windows, no Python needed) from the
+[Releases](https://github.com/levonyan021/GitViz/releases) page.
+`git` must be installed and available in `PATH`.
+
+## Run from source
 ```
 pip install -r requirements.txt
-python main.py [путь_к_репозиторию]
+python main.py [path-to-repository]
 ```
-На Windows можно просто запустить `run.bat`. Нужен установленный `git` в PATH.
+On Windows you can also just run `run.bat`.
 
-## Сборка .exe
-`build_exe.bat` → `dist\GitViz.exe` (один файл, без консоли).
+## Build the .exe
+Run `build_exe.bat` — it produces `dist\GitViz.exe` (single file, no console window).
+
+## Project layout
+- `main.py` — entry point and dark theme
+- `gitviz/gitcore.py` — thin wrapper around the git CLI
+- `gitviz/graph.py` — lane layout for the commit graph
+- `gitviz/widgets.py` — graph view and diff viewer
+- `gitviz/mainwindow.py` — main window
+- `gitviz/icon.py` — app icon drawn in code
